@@ -1,4 +1,4 @@
-# Pátio do Trecho 0.4.0
+# Pátio do Trecho 0.6.2
 
 Editor local de saves do Euro Truck Simulator 2 para Windows 10/11 com .NET Framework 4.8.
 
@@ -22,7 +22,7 @@ O editor lê SiiNunit, BSII 1 a 3 e ScsC com conteúdo nesses formatos. A ediç�
 
 No PowerShell, rode `.\Build.ps1` na pasta do código. O script gera o editor portátil e o instalador na subpasta `dist`. A instalação é por usuário, sem privilégios de administrador. A remoção está disponível em Aplicativos instalados no Windows.
 
-Para configurar o apoio por Pix, salve a chave autorizada em um arquivo de texto UTF-8 e passe o caminho com `-PixKeyFile` ao compilar. A chave fica acessível no aplicativo distribuído. O beta funciona com todas as funções mesmo sem uma chave configurada.
+O botão **Apoiar via Pix** mostra um QR Pix de valor livre e permite copiar a chave pública do projeto definida em `Brand.cs`. Para usar outra chave em uma compilação, passe um arquivo de texto UTF-8 com `-PixKeyFile`. O QR só aparece se a chave ativa corresponder à chave registrada em `PixQrKey.txt`.
 
 ## Referências técnicas
 

@@ -86,7 +86,11 @@ namespace RotaSave
                 EnsureEditorClosed();
                 Directory.CreateDirectory(InstallFolder);
                 if (!String.Equals(Application.ExecutablePath, Uninstaller, StringComparison.OrdinalIgnoreCase))
-                    WriteFile(Uninstaller, target => File.Copy(Application.ExecutablePath, target));
+                    WriteFile(Uninstaller, target => {
+                        using (var input = File.OpenRead(Application.ExecutablePath))
+                        using (var output = new FileStream(target, FileMode.CreateNew))
+                            input.CopyTo(output);
+                    });
                 ExtractApp(AppPath);
                 CreateShortcut();
                 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistryPath))
@@ -121,10 +125,39 @@ namespace RotaSave
             try
             {
                 write(temporary);
-                if (File.Exists(path)) File.Replace(temporary, path, null);
-                else File.Move(temporary, path);
+                if (!File.Exists(path))
+                {
+                    File.Move(temporary, path);
+                    return;
+                }
+
+                FileAttributes attributes = File.GetAttributes(path);
+                bool readOnly = (attributes & FileAttributes.ReadOnly) != 0;
+                if (readOnly) File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+                try
+                {
+                    File.Replace(temporary, path, null);
+                }
+                catch
+                {
+                    if (readOnly && File.Exists(path)) File.SetAttributes(path, attributes);
+                    throw;
+                }
             }
-            finally { File.Delete(temporary); }
+            catch (UnauthorizedAccessException error)
+            {
+                throw new IOException("O Windows negou acesso ao atualizar " + Path.GetFileName(path) +
+                    " na pasta " + Path.GetDirectoryName(path) + ".", error);
+            }
+            finally
+            {
+                if (File.Exists(temporary))
+                {
+                    try { File.Delete(temporary); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
         }
 
         private static void CreateShortcut()

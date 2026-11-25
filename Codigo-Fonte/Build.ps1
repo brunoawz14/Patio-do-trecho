@@ -16,7 +16,9 @@ $brand = Join-Path $PSScriptRoot 'Brand.cs'
 $sources = @('Editor.cs', 'SaveDocument.cs', 'SaveFormat.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $icon = Join-Path $PSScriptRoot 'RotaSave.ico'
 $manifest = Join-Path $PSScriptRoot 'App.manifest'
-$resources = @()
+$qr = Join-Path $PSScriptRoot 'PixQr.png'
+$qrKey = Join-Path $PSScriptRoot 'PixQrKey.txt'
+$resources = @("/resource:$qr,RotaSave.PixQr", "/resource:$qrKey,RotaSave.PixQrKey")
 if ($PixKeyFile) {
     $keyPath = (Resolve-Path -LiteralPath $PixKeyFile).Path
     $key = [IO.File]::ReadAllText($keyPath).Trim()

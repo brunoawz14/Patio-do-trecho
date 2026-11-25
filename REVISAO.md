@@ -39,6 +39,23 @@
 
 ## Pontos que afetam o beta
 
+### Revisão do código da versão 0.6.1
+
+| Prioridade | Achado | Próximo ajuste |
+| --- | --- | --- |
+| Alta | Em `SaveFormat.cs`, o conversor de BSII escreve uma string vazia quando encontra um ordinal ausente no esquema. A gravação faz a conversão do arquivo inteiro, e a conferência em `SaveDocument.cs` compara apenas os campos editáveis. | Se um ordinal não puder ser interpretado, interromper a conversão com o nome da unidade e do campo. Conferir o arquivo no ETS2 antes de ampliar o beta. |
+| Média | A restauração fica disponível só depois de abrir o save atual. Um arquivo ilegível impede a recuperação pela interface, mesmo que exista um backup válido. | Oferecer restauração a partir do slot selecionado, com validação do backup antes da troca. |
+| Média | O instalador troca os executáveis antes de criar o atalho e o registro de desinstalação. Uma falha nas etapas finais pode deixar uma instalação parcial. | Definir reversão das etapas ou comunicar e recuperar o estado parcial na próxima execução. |
+| Manutenção | `Editor.cs` mistura tema, controles gráficos, descoberta de saves, fluxo de edição e Pix. | Extrair os componentes visuais e a leitura da lista de saves. A camada de persistência já tem uma divisão própria e pode ficar como está. |
+
+### Ordem de leitura
+
+1. Em `Editor.cs`, leia `Discover`, `LoadSlot` e `ShowDocument` para entender como o perfil, o slot e os valores aparecem na tela.
+2. Em `SaveDocument.cs`, acompanhe o construtor, `Save` e `Replace`. O construtor mapeia os campos e seus offsets. `Save` aplica os números novos. `Replace` grava o temporário e preserva o original.
+3. Em `SaveFormat.cs`, comece em `Decode` e siga até `Unwrap` e `BinarySii` para entender a diferença entre abrir um save em texto e converter um save binário.
+4. Em `Editor.cs`, leia `Persist` e `ShowSupport` para ver como a confirmação de gravação dispara o convite opcional de Pix.
+5. Em `Build.ps1` e `Setup.cs`, acompanhe a compilação e como o instalador carrega e verifica a cópia embutida do aplicativo.
+
 | Ponto | Consequência |
 | --- | --- |
 | Conversão de ScsC/BSII para SiiNunit | A reabertura pelo editor verifica os campos gravados. A aceitação do save convertido também precisa ser verificada dentro do ETS2 com os mods ativos. |

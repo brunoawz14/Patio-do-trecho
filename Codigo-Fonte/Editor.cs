@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -55,11 +56,11 @@ namespace RotaSave
         private readonly Button open;
         private readonly Button refresh;
         private readonly Button theme;
+        private readonly Button quickMoney;
         private readonly Label backupNote;
         private readonly ToolTip savePath = new ToolTip();
-        private readonly TableLayoutPanel editor;
-        private readonly NumericUpDown money = Number(long.MinValue, long.MaxValue);
-        private readonly NumericUpDown level = Number(0, Progression.MaxLevel);
+        private readonly SaveNumber money = Number(long.MinValue, long.MaxValue);
+        private readonly SaveNumber level = Number(0, Progression.MaxLevel);
         private readonly SkillRating[] skill = new SkillRating[5];
         private readonly LicenseStar[] adr = new LicenseStar[6];
         private SaveDocument document;
@@ -80,17 +81,16 @@ namespace RotaSave
 
             var shell = Grid(1, 5);
             shell.Padding = new Padding(22, 18, 22, 12);
-            foreach (int height in new[] { 94, 106, 0, 54, 34 })
+            foreach (int height in new[] { 98, 110, 0, 54, 34 })
                 shell.RowStyles.Add(height == 0 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.Absolute, height));
             Controls.Add(shell);
 
-            var header = Grid(4, 1);
-            header.Tag = Appearance.Banner;
+            var header = Card(4, 1, Appearance.Banner);
             header.Margin = new Padding(0, 0, 0, 12);
             header.Padding = new Padding(16, 0, 12, 0);
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 68));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 117));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 158));
             var mark = new Control { Dock = DockStyle.Fill, Margin = Padding.Empty };
             mark.Paint += PaintRoadMark;
@@ -104,26 +104,28 @@ namespace RotaSave
             context.Tag = Appearance.BannerSubtitle;
             brand.Controls.Add(context, 0, 1);
             header.Controls.Add(brand, 1, 0);
-            theme = ActionButton(dark ? "Modo claro" : "Modo escuro");
+            theme = ActionButton("");
             theme.Tag = Appearance.BannerAction;
-            theme.Margin = new Padding(5, 23, 4, 23);
+            theme.Size = new Size(40, 40);
+            theme.Dock = DockStyle.None;
+            theme.Anchor = AnchorStyles.None;
+            UpdateThemeLabel();
             theme.Click += delegate {
                 dark = !dark;
-                theme.Text = dark ? "Modo claro" : "Modo escuro";
+                UpdateThemeLabel();
                 ApplyTheme(this);
             };
             header.Controls.Add(theme, 2, 0);
             var support = ActionButton("Apoiar via Pix");
             support.Tag = Appearance.Pix;
             support.Font = new Font(Font, FontStyle.Bold);
-            support.Margin = new Padding(4, 15, 0, 15);
+            support.Margin = new Padding(7, 21, 0, 21);
             support.Click += delegate { ShowSupport(); };
             header.Controls.Add(support, 3, 0);
             shell.Controls.Add(header, 0, 0);
 
-            var source = Grid(3, 3);
-            source.Tag = Appearance.Surface;
-            source.Padding = new Padding(15, 7, 12, 3);
+            var source = Card(3, 3);
+            source.Padding = new Padding(17, 9, 14, 3);
             source.Margin = new Padding(0, 0, 0, 10);
             source.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             source.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 102));
@@ -140,6 +142,7 @@ namespace RotaSave
             slots.DropDownWidth = 680;
             slots.FlatStyle = FlatStyle.Flat;
             slots.DrawMode = DrawMode.OwnerDrawFixed;
+            Round(slots, 6);
             slots.BackColor = FieldColor;
             slots.ForeColor = Ink;
             slots.AccessibleName = "Save detectado";
@@ -158,18 +161,17 @@ namespace RotaSave
             source.SetColumnSpan(selected, 3);
             shell.Controls.Add(source, 0, 1);
 
-            editor = Grid(1, 3);
+            var editor = Grid(1, 3);
             editor.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
             editor.RowStyles.Add(new RowStyle(SizeType.Absolute, 9));
             editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             shell.Controls.Add(editor, 0, 2);
 
-            var progression = Grid(2, 5);
-            progression.Tag = Appearance.Surface;
-            progression.Padding = new Padding(15, 8, 15, 5);
+            var progression = Card(2, 4);
+            progression.Padding = new Padding(17, 8, 15, 5);
             foreach (int percent in new[] { 50, 50 })
                 progression.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, percent));
-            foreach (int height in new[] { 30, 23, 31, 36, 15 })
+            foreach (int height in new[] { 31, 23, 33, 38 })
                 progression.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
             var finances = LabelText("Saldo e carreira", 13f, true);
             progression.Controls.Add(finances, 0, 0);
@@ -180,9 +182,9 @@ namespace RotaSave
             level.AccessibleName = "Nível";
             progression.Controls.Add(money, 0, 2);
             progression.Controls.Add(level, 1, 2);
-            Button add = ActionButton("+ € 1.000.000");
-            add.Click += delegate { money.Value = Math.Min(money.Maximum, money.Value + 1000000); };
-            progression.Controls.Add(add, 0, 3);
+            quickMoney = ActionButton("+ € 1.000.000");
+            quickMoney.Click += delegate { money.Value = Math.Min(money.Maximum, money.Value + 1000000); };
+            progression.Controls.Add(quickMoney, 0, 3);
             Label rule = LabelText("Curva do jogo base. Mods podem alterar o nível.", 8.5f);
             rule.Tag = Appearance.Muted;
             progression.Controls.Add(rule, 1, 3);
@@ -191,8 +193,7 @@ namespace RotaSave
             var abilities = Grid(2, 1);
             abilities.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             abilities.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var ranked = Grid(2, 7);
-            ranked.Tag = Appearance.Surface;
+            var ranked = Card(2, 7);
             ranked.Margin = new Padding(0, 0, 5, 0);
             ranked.Padding = new Padding(13, 8, 13, 5);
             ranked.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -210,8 +211,7 @@ namespace RotaSave
                 skill[index].ValueChanged += delegate { UpdateButtons(); };
             }
             ranked.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            var licenses = Grid(2, 8);
-            licenses.Tag = Appearance.Surface;
+            var licenses = Card(2, 8);
             licenses.Margin = new Padding(5, 0, 0, 0);
             licenses.Padding = new Padding(13, 8, 13, 5);
             licenses.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
@@ -240,8 +240,9 @@ namespace RotaSave
             abilities.Controls.Add(licenses, 1, 0);
             editor.Controls.Add(abilities, 0, 2);
 
-            var actions = Grid(3, 1);
-            actions.Padding = new Padding(0, 9, 0, 1);
+            var actions = Card(3, 1);
+            actions.Margin = new Padding(0, 6, 0, 0);
+            actions.Padding = new Padding(14, 3, 6, 3);
             actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 165));
             actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 174));
@@ -290,6 +291,100 @@ namespace RotaSave
             return new TableLayoutPanel { ColumnCount = columns, RowCount = rows, Dock = DockStyle.Fill, Margin = Padding.Empty };
         }
 
+        private static TableLayoutPanel Card(int columns, int rows, Appearance appearance = Appearance.Surface)
+        {
+            var card = new RoundedCard { ColumnCount = columns, RowCount = rows, Dock = DockStyle.Fill, Margin = Padding.Empty };
+            card.Tag = appearance;
+            Round(card, 16);
+            return card;
+        }
+
+        private static void Round(Control control, int radius)
+        {
+            control.SizeChanged += delegate {
+                if (control.Width < 2 || control.Height < 2) return;
+                using (var outline = RoundedOutline(control.Size, radius)) control.Region = new Region(outline);
+            };
+        }
+
+        private static GraphicsPath RoundedOutline(Size size, int radius)
+        {
+            int diameter = Math.Min(radius * 2, Math.Min(size.Width, size.Height));
+            var outline = new GraphicsPath();
+            outline.AddArc(0, 0, diameter, diameter, 180, 90);
+            outline.AddArc(size.Width - diameter, 0, diameter, diameter, 270, 90);
+            outline.AddArc(size.Width - diameter, size.Height - diameter, diameter, diameter, 0, 90);
+            outline.AddArc(0, size.Height - diameter, diameter, diameter, 90, 90);
+            outline.CloseFigure();
+            return outline;
+        }
+
+        private static void PaintRounded(Control control, Graphics graphics, Color fill, int radius)
+        {
+            if (control.Width < 2 || control.Height < 2) return;
+            graphics.Clear(control.Parent == null ? SystemColors.Control : control.Parent.BackColor);
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = RoundedOutline(control.Size, radius))
+            using (var brush = new SolidBrush(fill)) graphics.FillPath(brush, path);
+        }
+
+        private sealed class RoundedCard : TableLayoutPanel
+        {
+            protected override void OnPaintBackground(PaintEventArgs e) { PaintRounded(this, e.Graphics, BackColor, 16); }
+        }
+
+        private class RoundedButton : Button
+        {
+            private bool hover;
+
+            protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hover = true; Invalidate(); }
+            protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                Color surrounding = Parent == null ? SystemColors.Control : Parent.BackColor;
+                Color fill = Enabled
+                    ? (hover && !FlatAppearance.MouseOverBackColor.IsEmpty ? FlatAppearance.MouseOverBackColor : BackColor)
+                    : Blend(surrounding, surrounding.GetBrightness() < .5f ? Color.White : Color.Black, .07f);
+                PaintRounded(this, e.Graphics, fill, 8);
+                Color ink = Enabled ? ForeColor : (surrounding.GetBrightness() < .5f ? Color.Silver : Color.DimGray);
+                TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, ink,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                if (Focused && ShowFocusCues)
+                    ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -4, -4), ink, fill);
+                if (Object.Equals(Tag, Appearance.BannerAction)) PaintMoon(this, e);
+            }
+
+            private static Color Blend(Color background, Color tint, float amount)
+            {
+                return Color.FromArgb((int)(background.R + (tint.R - background.R) * amount),
+                    (int)(background.G + (tint.G - background.G) * amount), (int)(background.B + (tint.B - background.B) * amount));
+            }
+        }
+        private void UpdateThemeLabel()
+        {
+            theme.AccessibleName = dark ? "Ativar modo claro" : "Ativar modo escuro";
+            savePath.SetToolTip(theme, theme.AccessibleName);
+        }
+
+        private static void PaintMoon(object sender, PaintEventArgs e)
+        {
+            var button = (Button)sender;
+            float size = Math.Min(button.Width, button.Height) * 0.46f;
+            float x = (button.Width - size) / 2;
+            float y = (button.Height - size) / 2;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var moon = new GraphicsPath())
+            using (var brush = new SolidBrush(button.ForeColor))
+            {
+                moon.AddArc(x, y, size, size, -104, -222);
+                moon.AddBezier(x + size * .91f, y + size * .78f, x + size * .41f, y + size * .91f,
+                    x + size * .17f, y + size * .29f, x + size * .38f, y + size * .02f);
+                moon.CloseFigure();
+                e.Graphics.FillPath(brush, moon);
+            }
+        }
+
         private readonly Button supportAfterSave;
 
         private static bool WindowsPrefersDark()
@@ -303,7 +398,7 @@ namespace RotaSave
             catch (UnauthorizedAccessException) { return false; }
         }
 
-        private sealed class LicenseStar : Button
+        private sealed class LicenseStar : RoundedButton
         {
             private bool enabledLicense;
             internal event EventHandler CheckedChanged;
@@ -321,6 +416,7 @@ namespace RotaSave
                 Dock = DockStyle.Fill;
                 Margin = new Padding(1, 0, 6, 2);
                 Cursor = Cursors.Hand;
+                Round(this, 6);
             }
 
             internal bool Checked
@@ -391,48 +487,74 @@ namespace RotaSave
                     if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
                 }
             }
+
+            internal void SetEditable(bool editable)
+            {
+                foreach (Button star in stars) star.Enabled = editable;
+            }
         }
 
-        private void ShowSupport()
+        private void ShowSupport(bool saveCompleted = false)
         {
-            string key = "";
+            string key = Brand.PixKey;
             using (Stream resource = typeof(Editor).Assembly.GetManifestResourceStream("RotaSave.PixKey"))
             {
                 if (resource != null)
                     using (var reader = new StreamReader(resource)) key = reader.ReadToEnd().Trim();
             }
 
+            using (Stream qr = typeof(Editor).Assembly.GetManifestResourceStream("RotaSave.PixQr"))
+            using (Stream qrKey = typeof(Editor).Assembly.GetManifestResourceStream("RotaSave.PixQrKey"))
+            using (var qrKeyReader = qrKey == null ? null : new StreamReader(qrKey))
+            using (var qrImage = qr != null && qrKeyReader != null && String.Equals(qrKeyReader.ReadToEnd().Trim(), key, StringComparison.Ordinal)
+                ? new Bitmap(qr) : null)
             using (var dialog = new Form {
-                Text = "Apoiar o " + Brand.Name, ClientSize = new Size(470, 238), AutoScaleMode = AutoScaleMode.Dpi,
+                Text = saveCompleted ? "Save atualizado" : "Apoie o criador", ClientSize = new Size(460, qrImage == null ? 285 : 525), AutoScaleMode = AutoScaleMode.Dpi,
                 StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog,
                 MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false, Font = Font, BackColor = Background, ForeColor = Ink })
             {
-                var content = Grid(1, 4);
-                content.Padding = new Padding(18, 12, 18, 12);
-                foreach (int height in new[] { 73, 38, 58, 40 })
+                var content = Grid(1, 6);
+                content.Padding = new Padding(20, 12, 20, 12);
+                foreach (int height in new[] { 36, 62, qrImage == null ? 0 : 247, 49, 33, 47 })
                     content.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
                 dialog.Controls.Add(content);
-                content.Controls.Add(LabelText("A contribuição é opcional e ajuda a manter o editor, testar novas versões do ETS2 e melhorar os backups.", 10f), 0, 0);
-                content.Controls.Add(LabelText("Valor livre. Sugestões de R$ 5, R$ 10 ou R$ 20.", 10f, true), 0, 1);
+                content.Controls.Add(LabelText("Apoie o criador", 19f, true), 0, 0);
+                content.Controls.Add(LabelText(
+                    (saveCompleted ? "Seu save foi atualizado e o backup foi criado. " : "") +
+                    "Se o Pátio do Trecho te ajudou, você pode contribuir com qualquer valor.", 10f), 0, 1);
                 bool configured = key.Length > 0;
-                var detail = LabelText(configured ? "No app do banco, escolha pagar com chave Pix e cole a chave. Confira o destinatário e informe o valor que quiser." : "A chave Pix ainda não foi configurada. Todas as funções do beta estão disponíveis.", 9.5f);
+                if (qrImage != null)
+                {
+                    content.Controls.Add(new PictureBox { Image = qrImage, Dock = DockStyle.Fill, Margin = Padding.Empty,
+                        SizeMode = PictureBoxSizeMode.CenterImage, AccessibleName = "QR Code Pix de valor livre" }, 0, 2);
+                }
+                var detail = LabelText(qrImage != null ? "Escaneie pelo app do banco. Confira o destinatário e escolha o valor." :
+                    configured ? "Cole a chave no app do banco. Confira o destinatário e escolha o valor." :
+                    "A chave Pix ainda não foi configurada. Todas as funções do beta estão disponíveis.", 9.5f);
                 detail.Tag = Appearance.Muted;
-                content.Controls.Add(detail, 0, 2);
+                content.Controls.Add(detail, 0, 3);
+                if (configured)
+                {
+                    var keyField = new TextBox { Text = key, ReadOnly = true, AccessibleName = "Chave Pix",
+                        Dock = DockStyle.Fill, Margin = new Padding(2, 2, 2, 5), TextAlign = HorizontalAlignment.Center };
+                    content.Controls.Add(keyField, 0, 4);
+                }
                 var actions = Grid(2, 1);
                 actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
                 actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-                var copy = ActionButton("Copiar chave Pix", true);
+                var copy = ActionButton("Copiar chave Pix");
+                copy.Tag = Appearance.Pix;
                 copy.Enabled = configured;
                 copy.Click += delegate {
                     try { Clipboard.SetText(key); copy.Text = "Chave copiada"; }
                     catch (System.Runtime.InteropServices.ExternalException) { detail.Text = "A área de transferência está ocupada. Tente copiar novamente."; }
                 };
-                var close = ActionButton("Fechar");
+                var close = ActionButton(saveCompleted ? "Agora não" : "Fechar");
                 close.DialogResult = DialogResult.Cancel;
                 dialog.CancelButton = close;
                 actions.Controls.Add(copy, 0, 0);
                 actions.Controls.Add(close, 1, 0);
-                content.Controls.Add(actions, 0, 3);
+                content.Controls.Add(actions, 0, 5);
                 ApplyTheme(dialog);
                 dialog.ShowDialog(this);
             }
@@ -444,18 +566,39 @@ namespace RotaSave
                 TextAlign = ContentAlignment.MiddleLeft, Margin = Padding.Empty };
         }
 
-        private static NumericUpDown Number(decimal min, decimal max)
+        private sealed class SaveNumber : NumericUpDown
         {
-            return new NumericUpDown { Minimum = min, Maximum = max, ThousandsSeparator = true, Dock = DockStyle.Fill,
-                TextAlign = HorizontalAlignment.Right, BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 1, 8, 2) };
+            internal bool HasSave { get; private set; }
+
+            internal void ShowValue(bool hasSave)
+            {
+                if (HasSave == hasSave) return;
+                HasSave = hasSave;
+                UpdateEditText();
+            }
+
+            protected override void UpdateEditText()
+            {
+                if (HasSave) base.UpdateEditText();
+                else Text = "—";
+            }
+        }
+
+        private static SaveNumber Number(decimal min, decimal max)
+        {
+            var number = new SaveNumber { Minimum = min, Maximum = max, ThousandsSeparator = true, Dock = DockStyle.Fill,
+                TextAlign = HorizontalAlignment.Right, BorderStyle = BorderStyle.None, Margin = new Padding(0, 1, 8, 2) };
+            Round(number, 5);
+            return number;
         }
 
         private static Button ActionButton(string text, bool primary = false)
         {
-            var button = new Button { Text = text, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat,
+            var button = new RoundedButton { Text = text, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat,
                 Tag = primary ? (object)Appearance.Primary : null, Margin = new Padding(2, 3, 2, 3),
                 UseVisualStyleBackColor = false, Cursor = Cursors.Hand };
             button.FlatAppearance.BorderSize = 0;
+            Round(button, 8);
             return button;
         }
 
@@ -469,7 +612,7 @@ namespace RotaSave
             if (control.Parent != null && control.Parent.BackColor == Asphalt)
                 control.ForeColor = Object.Equals(control.Tag, Appearance.BannerSubtitle) ?
                     Color.FromArgb(199, 200, 205) : Color.White;
-            if (control is ComboBox || control is NumericUpDown || control is Button)
+            if (control is ComboBox || control is NumericUpDown || control is TextBox || control is Button)
             {
                 bool primary = Object.Equals(control.Tag, Appearance.Primary);
                 control.BackColor = primary ? Ink : FieldColor;
@@ -484,9 +627,9 @@ namespace RotaSave
             }
             if (action != null && Object.Equals(action.Tag, Appearance.Pix))
             {
-                action.BackColor = Color.FromArgb(176, 29, 46);
+                action.BackColor = Color.FromArgb(22, 118, 80);
                 action.ForeColor = Color.White;
-                action.FlatAppearance.MouseOverBackColor = Color.FromArgb(147, 22, 36);
+                action.FlatAppearance.MouseOverBackColor = Color.FromArgb(17, 96, 64);
             }
             if (Object.Equals(control.Tag, Appearance.Star) || Object.Equals(control.Tag, Appearance.License))
             {
@@ -503,17 +646,8 @@ namespace RotaSave
         private static void PaintRoadMark(object sender, PaintEventArgs e)
         {
             var mark = (Control)sender;
-            float scale = mark.ClientSize.Width / 68f;
-            float centerY = mark.ClientSize.Height / 2f;
-            var graphics = e.Graphics;
-            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var border = new Pen(Color.FromArgb(116, 118, 123), 1.25f * scale))
-            using (var stripe = new Pen(Lane, 3f * scale))
-            {
-                graphics.DrawRectangle(border, 2 * scale, centerY - 22 * scale, 45 * scale, 44 * scale);
-                graphics.DrawLine(stripe, 12 * scale, centerY + 12 * scale, 34 * scale, centerY - 12 * scale);
-                graphics.DrawLine(stripe, 22 * scale, centerY + 12 * scale, 39 * scale, centerY - 7 * scale);
-            }
+            float size = Math.Min(mark.ClientSize.Width, mark.ClientSize.Height) * .78f;
+            Brand.DrawMark(e.Graphics, 1, (mark.ClientSize.Height - size) / 2, size);
         }
 
         private sealed class Slot
@@ -747,6 +881,7 @@ namespace RotaSave
         {
             long[] values = CurrentValues();
             SaveDocument active = document;
+            bool offerSupport = false;
             SetBusy(true);
             try
             {
@@ -758,10 +893,15 @@ namespace RotaSave
                 }
                 ShowDocument(await Task.Run(() => SaveDocument.Open(active.Path)));
                 SetStatus(backup == null ? "Alterações salvas. Backup criado na pasta do save." : "Backup restaurado. Uma cópia do estado anterior foi criada.");
-                if (backup == null) supportAfterSave.Visible = true;
+                if (backup == null)
+                {
+                    supportAfterSave.Visible = true;
+                    offerSupport = true;
+                }
             }
             catch (Exception error) { SetStatus(error.Message, true); }
             finally { SetBusy(false); }
+            if (offerSupport) ShowSupport(true);
         }
 
         private void SetBusy(bool value)
@@ -776,11 +916,17 @@ namespace RotaSave
             if (updating) return;
             open.Enabled = refresh.Enabled = !busy;
             slots.Enabled = !busy && slots.Items.Count > 1;
-            editor.Enabled = !busy && document != null;
-            restore.Enabled = !busy && document != null;
-            save.Enabled = !busy && document != null;
+            bool canEdit = !busy && document != null;
+            money.ShowValue(document != null);
+            level.ShowValue(document != null);
+            money.Enabled = level.Enabled = quickMoney.Enabled = canEdit;
+            foreach (SkillRating rating in skill) rating.SetEditable(canEdit);
+            foreach (LicenseStar license in adr) license.Enabled = canEdit;
+            restore.Enabled = canEdit;
+            save.Enabled = canEdit;
             int count = document == null ? 0 : CurrentValues().Zip(document.Values, (current, original) => current != original).Count(changed => changed);
-            backupNote.Text = count == 0 ? "Backup automático ao salvar" :
+            backupNote.Text = document == null ? "Escolha um save para liberar a edição" :
+                count == 0 ? "Backup automático ao salvar" :
                 (count == 1 ? "1 campo alterado" : count + " campos alterados") + " · Backup automático";
         }
 
